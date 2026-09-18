@@ -1,69 +1,58 @@
-# Lab 2-1: Subnet Design
+# Tech Journal Entry — Lab 2-1 Subnet Design
 
-## Navigating Cisco Switch/Router Modes
+## Navigating modes on a Cisco switch/router
 
-| Mode | Prompt Example | How to Enter | How to Exit |
-|---|---|---|---|
-| User EXEC | `Switch>` | Default on login | `logout` |
-| Privileged EXEC | `Switch#` | `enable` (from User EXEC) | `disable` |
-| Global Configuration | `Switch(config)#` | `configure terminal` (from Priv. EXEC) | `exit` or `end` |
-| Interface Configuration | `Switch(config-if)#` | `interface <type><number>` (from Global Config) | `exit` |
-| VLAN Configuration | `Switch(config-vlan)#` | `vlan <number>` (from Global Config) | `exit` |
-| Interface Range Config | `Switch(config-if-range)#` | `interface range <type><range>` | `exit` |
+Cisco IOS has a series of nested modes, and you can always tell which one you're in by the prompt:
 
-**How you know what mode you're in:** the prompt itself tells you — the more nested the configuration, the more it appends in parentheses (`(config)`, `(config-if)`, etc.). `Ctrl+Z` from any config sub-mode jumps straight back to Privileged EXEC.
+- **User EXEC mode** — prompt ends in `>` (e.g. `Switch>`). Very limited, mostly just `show` and basic commands.
+- **Privileged EXEC mode** — reached by typing `enable` from user mode. Prompt ends in `#` (e.g. `Switch#`). Full visibility (show commands, etc.) but no config changes yet.
+- **Global configuration mode** — reached by typing `configure terminal` from privileged EXEC. Prompt shows `(config)#`. This is where switch-wide settings and VLANs get created.
+- **Interface configuration mode** — reached from global config with `interface fastEthernet0/1` (or whatever interface). Prompt shows `(config-if)#`. Settings here apply to that one port.
+- **Interface range mode** — reached with `interface range fastEthernet0/4-12`. Prompt shows `(config-if-range)#`. Lets you configure many ports at once instead of one at a time.
+- **VLAN configuration mode** — reached with `vlan 100` from global config. Prompt shows `(config-vlan)#`. Used to create/name VLANs.
 
-## Creating VLANs on a Switch
+`exit` backs out one level at a time; `end` jumps straight back to privileged EXEC from anywhere.
 
-\`\`\`
-Switch> enable
-Switch# configure terminal
-Switch(config)# vlan 10
-Switch(config-vlan)# name SALES
-Switch(config-vlan)# exit
-Switch(config)# vlan 20
-Switch(config-vlan)# name IT
-Switch(config-vlan)# exit
-Switch(config)# end
-Switch# show vlan brief
-\`\`\`
+## Commands to create VLANs on a switch
 
-## Setting Access and Trunk Ports
+```
+enable
+configure terminal
+vlan 100
+ name FacStaff
+exit
+```
 
-**Access port** (one VLAN, for end devices like PCs):
-\`\`\`
-Switch(config)# interface fastethernet0/1
-Switch(config-if)# switchport mode access
-Switch(config-if)# switchport access vlan 10
-Switch(config-if)# exit
-\`\`\`
+Repeat the `vlan <number>` / `name <name>` / `exit` block for each VLAN needed. This has to be done on every switch that needs to know about that VLAN — trunking shares Layer 2 reachability, but each switch still needs the VLAN in its own local VLAN database.
 
-**Trunk port** (carries multiple VLANs, used switch-to-switch or switch-to-router):
-\`\`\`
-Switch(config)# interface gigabitethernet0/1
-Switch(config-if)# switchport mode trunk
-Switch(config-if)# switchport trunk allowed vlan 10,20,30
-Switch(config-if)# exit
-\`\`\`
+## Setting access and trunk ports
 
-Verify with:
-\`\`\`
-Switch# show interfaces trunk
-Switch# show interfaces fastethernet0/1 switchport
-\`\`\`
+**Access port** (connects a single end device — carries one VLAN only, untagged):
 
-## Configuring Interfaces in Ranges
+```
+interface fastEthernet0/4
+ switchport mode access
+ switchport access vlan 100
+```
 
-Apply the same config to many ports at once instead of repeating commands per interface:
+**Trunk port** (connects two switches, or a switch to a router — carries multiple VLANs, tagged with 802.1Q):
 
-\`\`\`
-Switch(config)# interface range fastethernet0/1 - 24
-Switch(config-if-range)# switchport mode access
-Switch(config-if-range)# switchport access vlan 10
-Switch(config-if-range)# exit
-\`\`\`
+```
+interface fastEthernet0/1
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+```
 
-Non-contiguous ports can be combined with commas:
-\`\`\`
-Switch(config)# interface range fastethernet0/1 - 12 , fastethernet0/15
-\`\`\`
+(The `encapsulation dot1q` line is only needed on switches that support more than one trunking encapsulation, like the 3560 — some switches, like the 2960, are dot1q-only and skip straight to `switchport mode trunk`.)
+
+## Configuring interfaces in "ranges"
+
+Instead of repeating the same commands on every port one at a time, `interface range` lets you configure a block of ports in one shot:
+
+```
+interface range fastEthernet0/4-12
+ switchport mode access
+ switchport access vlan 100
+```
+
+Everything entered while in `(config-if-range)#` mode applies to every port in that range simultaneously — much faster than configuring 9 ports individually, and it's how the VLAN 100 (Fa0/4-12), VLAN 110 (Fa0/13-20), and VLAN 130/140 (Fa0/21-24) port blocks were set up on each edge switch in this lab.
