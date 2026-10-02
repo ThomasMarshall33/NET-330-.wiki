@@ -88,13 +88,15 @@ Central = VLAN 200/210, East = VLAN 300/310.
 
 ## How it works (my words)
 
-It starts with the 3650, which connects it all together. It has all the VLANs on it (East, West and Central). The trunk ports are the connection points from the edge switches to the 3650.
+It starts with the 3650, which connects it all together. It has all the VLANs on it (East, West and Central). The trunk ports are the connection points from the edge switches to the 3650. The trunks carry all the VLANs over one cable, and each packet gets tagged with its VLAN number so the 3650 knows which network it came from.
+
+On the edge switches, access ports put each PC into its VLAN based on which port it is plugged into (Fa0/1-12 = Clinic, Fa0/13-24 = Admin). The 3650 also routes between the VLANs: each VLAN interface (like 192.168.10.1) is the default gateway for that VLAN, so when West Clinic pings East Admin, the packet goes up the West trunk to the 3650, gets routed to VLAN 310, and comes down the East trunk.
 
 ## Issues I ran into + fixes
 
 - **Initial configuration dialog:** a fresh switch asks "Would you like to enter the initial configuration dialog?" Answer `no` and configure from the CLI.
 - **Admin PCs on the wrong ports:** Admin PCs couldn't reach their gateway because they were cabled to ports in the Clinic VLAN. Found it by checking which port each cable was on against `show vlan brief`. Fixed by moving Admin PCs to Fa0/13 (VLAN 110/210/310) and Clinic PCs to Fa0/1.
-- **West Clinic couldn't ping East Admin:** narrowed it down hop by hop from West Clinic: `ping 192.168.10.1` (own gateway) worked, `ping 192.168.31.1` (East Admin gateway) worked, `ping 192.168.31.10` failed. So the 3650 routing was fine and the problem was on the East Admin side. Fix: TODO
+- **West Clinic couldn't ping East Admin:** narrowed it down hop by hop from West Clinic: `ping 192.168.10.1` (own gateway) worked, `ping 192.168.31.1` (East Admin gateway) worked, `ping 192.168.31.10` failed. So the 3650 routing was fine and the problem was on the East Admin side. Fix: the East Admin PC (PC5) was cabled to the wrong switch port, so it was not in VLAN 310. Moved the cable to Fa0/13 on East-SW and the ping worked.
 
 ## Testing
 - From West Clinic: `ping 192.168.31.10` -> replies = success
