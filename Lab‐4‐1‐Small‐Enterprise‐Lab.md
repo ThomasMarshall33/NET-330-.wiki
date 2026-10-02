@@ -73,27 +73,28 @@ Central = VLAN 200/210, East = VLAN 300/310.
 
 | Command | What it does |
 |---|---|
-| `ip routing` | TODO: in my own words |
-| `vlan <#>` / `name` | TODO |
-| `interface vlan <#>` + `ip address` | TODO |
-| `switchport trunk encapsulation dot1q` | TODO |
-| `switchport mode trunk` | TODO |
-| `switchport mode access` / `switchport access vlan` | TODO |
-| `interface range` | TODO |
-| `copy run start` | TODO |
-| `show vlan brief` | TODO |
-| `show interfaces trunk` | TODO |
-| `show ip interface brief` | TODO |
+| `ip routing` | Turns on Layer 3 routing on the 3650 so it can route between VLANs |
+| `vlan <#>` / `name` | Creates a VLAN and gives it a name |
+| `interface vlan <#>` + `ip address` | Gives the 3650 an IP in that VLAN; this IP is the VLAN's default gateway |
+| `switchport trunk encapsulation dot1q` | Sets the trunk tagging type; needed on the 3650 before trunk mode (2960 skips it) |
+| `switchport mode trunk` | Makes the port a trunk that carries all VLANs over one cable |
+| `switchport mode access` / `switchport access vlan <#>` | Makes the port an access port and puts it in one VLAN (where PCs plug in) |
+| `interface range fa0/1 - 12` | Configures a group of ports at once |
+| `no shutdown` | Turns an interface on |
+| `copy run start` | Saves the running config so it survives a reboot |
+| `show vlan brief` | Lists VLANs and which access ports are in each |
+| `show interfaces trunk` | Shows which ports are trunking and which VLANs they carry |
+| `show ip interface brief` | Shows interface IPs and up/down status |
 
 ## How it works (my words)
 
-TODO: explain VLANs, access vs trunk ports, and why the 3650 is the gateway.
+It starts with the 3650, which connects it all together. It has all the VLANs on it (East, West and Central). The trunk ports are the connection points from the edge switches to the 3650.
 
 ## Issues I ran into + fixes
 
-- TODO: initial configuration dialog
-- TODO: Admin PCs on wrong ports - how I found it and fixed it
-- TODO: West Clinic couldn't ping East Admin - how I narrowed it down (10.1 -> 31.1 -> 31.10) and what fixed it
+- **Initial configuration dialog:** a fresh switch asks "Would you like to enter the initial configuration dialog?" Answer `no` and configure from the CLI.
+- **Admin PCs on the wrong ports:** Admin PCs couldn't reach their gateway because they were cabled to ports in the Clinic VLAN. Found it by checking which port each cable was on against `show vlan brief`. Fixed by moving Admin PCs to Fa0/13 (VLAN 110/210/310) and Clinic PCs to Fa0/1.
+- **West Clinic couldn't ping East Admin:** narrowed it down hop by hop from West Clinic: `ping 192.168.10.1` (own gateway) worked, `ping 192.168.31.1` (East Admin gateway) worked, `ping 192.168.31.10` failed. So the 3650 routing was fine and the problem was on the East Admin side. Fix: TODO
 
 ## Testing
 - From West Clinic: `ping 192.168.31.10` -> replies = success
